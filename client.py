@@ -1,6 +1,14 @@
 from phe import paillier
 import json
 from pathlib import Path
+from time import perf_counter
+from meter import (
+    load_dataset,
+    prepare_meter_data,
+    select_complete_day,
+    convert_to_hourly_readings,
+    extract_readings,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -33,7 +41,9 @@ encrypted_total = paillier.EncryptedNumber(
 )
 
 # Decrypt the final encrypted total
+start = perf_counter()
 decrypted_total = private_key.decrypt(encrypted_total)
+decryption_time = perf_counter() - start
 
 # Convert to Riyal
 final_bill = decrypted_total / 100000
@@ -45,3 +55,31 @@ print("Selected date:", request_data.get("selected_date", "N/A"))
 print("Number of hourly readings:", result_data.get("number_of_readings", "N/A"))
 print("Decrypted total:", decrypted_total)
 print("Final bill:", round(final_bill, 2), "SAR")
+print("Decryption time:", round(decryption_time, 4), "seconds")
+
+
+# Prepare the same readings locally without generating new keys.
+data = load_dataset(BASE_DIR / "household_power_consumption.txt")
+meter_data = prepare_meter_data(data)
+
+_, one_day = select_complete_day(
+    meter_data,
+    request_data["selected_date"]
+)
+
+hourly_data = convert_to_hourly_readings(one_day)
+readings = extract_readings(hourly_data)
+
+# Calculate the ordinary bill using the same readings and rate.
+rate = request_data["rate_halala_per_kwh"]
+
+start = perf_counter()
+ordinary_total = sum(readings) * rate
+ordinary_time = perf_counter() - start
+
+# Compare exact integer totals before rounding.
+results_match = decrypted_total == ordinary_total
+
+print(f"Ordinary bill: {ordinary_total / 100000:.2f} SAR")
+print(f"Results match: {results_match}")
+print(f"Ordinary calculation time: {ordinary_time:.9f} seconds")

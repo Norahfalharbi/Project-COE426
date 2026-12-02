@@ -1,0 +1,17 @@
+# Private key
+private_key.json
+
+# Generated demo files
+request.json
+result.json
+results.csv
+
+# Downloaded dataset
+household_power_consumption.txt
+individual+household+electric+power+consumption.zip
+
+# Python cache and environments
+__pycache__/
+*.pyc
+.venv/
+venv/
